@@ -1,0 +1,599 @@
+--[[
+    Titan - [PITY] Violent Instant Kill (PC + Mobile + Discord Key + Speed Patch + Stop + KA/Loop/Stance)
+    Roblox / Delta
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+
+local LP = Players.LocalPlayer
+local Event = LP:WaitForChild("Remotes"):WaitForChild("HitEvent")
+
+local DISCORD_LINK = "https://discord.gg/jyGVThDNR"
+
+local keyGui = Instance.new("ScreenGui")
+keyGui.Name = "TitanKey"
+keyGui.ResetOnSpawn = false
+keyGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+keyGui.Parent = CoreGui
+
+local keyFrame = Instance.new("Frame")
+keyFrame.Size = UDim2.new(0, 300, 0, 190)
+keyFrame.Position = UDim2.new(0.5, -150, 0.5, -95)
+keyFrame.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
+keyFrame.BorderSizePixel = 0
+keyFrame.Active = true
+keyFrame.Parent = keyGui
+Instance.new("UICorner", keyFrame).CornerRadius = UDim.new(0, 6)
+
+local keyTitle = Instance.new("TextLabel")
+keyTitle.Size = UDim2.new(1, 0, 0, 30)
+keyTitle.BackgroundTransparency = 1
+keyTitle.Text = "DISCORD AUTH REQUIRED"
+keyTitle.TextColor3 = Color3.fromRGB(230, 230, 230)
+keyTitle.Font = Enum.Font.GothamBold
+keyTitle.TextSize = 14
+keyTitle.Parent = keyFrame
+
+local keyInput = Instance.new("TextBox")
+keyInput.Size = UDim2.new(1, -20, 0, 30)
+keyInput.Position = UDim2.new(0, 10, 0, 40)
+keyInput.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+keyInput.TextColor3 = Color3.fromRGB(200, 200, 200)
+keyInput.Text = ""
+keyInput.PlaceholderText = "Enter Key..."
+keyInput.Font = Enum.Font.Gotham
+keyInput.TextSize = 14
+keyInput.ClearTextOnFocus = false
+keyInput.Parent = keyFrame
+Instance.new("UICorner", keyInput).CornerRadius = UDim.new(0, 4)
+
+local keyBtn = Instance.new("TextButton")
+keyBtn.Size = UDim2.new(1, -20, 0, 30)
+keyBtn.Position = UDim2.new(0, 10, 0, 80)
+keyBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+keyBtn.Text = "VERIFY"
+keyBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+keyBtn.Font = Enum.Font.GothamBold
+keyBtn.TextSize = 12
+keyBtn.Parent = keyFrame
+Instance.new("UICorner", keyBtn).CornerRadius = UDim.new(0, 4)
+
+local discordBtn = Instance.new("TextButton")
+discordBtn.Size = UDim2.new(1, -20, 0, 30)
+discordBtn.Position = UDim2.new(0, 10, 0, 120)
+discordBtn.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+discordBtn.Text = "JOIN DISCORD FOR KEY"
+discordBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+discordBtn.Font = Enum.Font.GothamBold
+discordBtn.TextSize = 12
+discordBtn.Parent = keyFrame
+Instance.new("UICorner", discordBtn).CornerRadius = UDim.new(0, 4)
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, 0, 0, 20)
+statusLabel.Position = UDim2.new(0, 0, 1, -20)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = ""
+statusLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.TextSize = 10
+statusLabel.Parent = keyFrame
+
+local authorized = false
+
+local function checkKey()
+    local inputKey = keyInput.Text
+    if inputKey == "" then return end
+    
+    statusLabel.Text = "Verifying..."
+    
+    local parts = {"Tita", "nist", "hebe", "st"}
+    local reconstructed = table.concat(parts)
+    
+    if inputKey == reconstructed then
+        authorized = true
+        keyGui:Destroy()
+    else
+        statusLabel.Text = "Invalid Key. Join Discord."
+        task.wait(2)
+        statusLabel.Text = ""
+    end
+end
+
+keyBtn.MouseButton1Click:Connect(checkKey)
+
+discordBtn.MouseButton1Click:Connect(function()
+    if setclipboard then
+        setclipboard(DISCORD_LINK)
+    end
+    discordBtn.Text = "COPIED!"
+    task.wait(2)
+    discordBtn.Text = "JOIN DISCORD FOR KEY"
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.Return and keyGui.Parent then
+        checkKey()
+    end
+end)
+
+while not authorized do
+    RunService.Heartbeat:Wait()
+end
+
+local Settings = {
+    Enabled = true,
+    MaxRange = 160,
+}
+
+local Character, Root, LeftHand, Humanoid
+local selectedPlayer = nil
+local inFight = false
+local open = true
+local killAllMode = false
+local loopMode = false
+local gokuStance = false
+
+local function refresh()
+    Character = LP.Character or LP.CharacterAdded:Wait()
+    Root = Character:WaitForChild("HumanoidRootPart", 8)
+    LeftHand = Character:FindFirstChild("LeftHand") or Character:FindFirstChild("Left Arm")
+    Humanoid = Character:FindFirstChildOfClass("Humanoid")
+end
+refresh()
+
+LP.CharacterAdded:Connect(function()
+    task.wait(0.3)
+    refresh()
+    inFight = false
+end)
+
+local function enterFight()
+    if inFight then return end
+    pcall(function()
+        Event:FireServer("CoreEvent", "Fight")
+    end)
+    inFight = true
+end
+
+local function firePunch(targetPlayer)
+    if not Settings.Enabled then return end
+    if not targetPlayer or not targetPlayer.Parent then return end
+    if targetPlayer == selectedPlayer and gokuStance then return end
+
+    local tChar = targetPlayer.Character
+    if not tChar then return end
+
+    local tHum = tChar:FindFirstChildOfClass("Humanoid")
+    local tRoot = tChar:FindFirstChild("HumanoidRootPart")
+    local tHead = tChar:FindFirstChild("Head")
+    
+    if not tHum or not tRoot then return end
+    if not loopMode and tHum.Health <= 0 then return end
+    if Root and (Root.Position - tRoot.Position).Magnitude > Settings.MaxRange then return end
+
+    if not LeftHand or not LeftHand.Parent then
+        refresh()
+        if not LeftHand then return end
+    end
+
+    local hitPart = tHead or tRoot
+    local hitPos = hitPart.Position
+    local normal = (Root.Position - hitPos).Unit
+
+    for i = 1, 4 do
+        pcall(function()
+            Event:FireServer(
+                "HitEvent",
+                "Punch",
+                {
+                    Normal = normal,
+                    Instance = hitPart,
+                    Position = hitPos
+                },
+                {
+                    SprintAttack = false,
+                    Combo = 3,
+                    Limb = LeftHand,
+                    Anim = 2,
+                    NonHit = false
+                }
+            )
+        end)
+    end
+end
+
+local function isPunching(char)
+    if not char then return false end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not hum then return false end
+    local animator = hum:FindFirstChildOfClass("Animator")
+    if not animator then return false end
+    
+    for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+        local anim = track.Animation
+        if anim and (anim.Name:lower():find("punch") or anim.Name:lower():find("attack") or anim.Name:lower():find("hit")) then
+            return true
+        end
+    end
+    return false
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "Titan"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = CoreGui
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 210, 0, 310)
+main.Position = UDim2.new(0, 10, 0.28, 0)
+main.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
+main.BorderSizePixel = 0
+main.Active = true
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 6)
+
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, 0, 0, 28)
+topBar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+topBar.BorderSizePixel = 0
+topBar.Parent = main
+Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 6)
+
+local topFix = Instance.new("Frame")
+topFix.Size = UDim2.new(1, 0, 0, 10)
+topFix.Position = UDim2.new(0, 0, 1, -10)
+topFix.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+topFix.BorderSizePixel = 0
+topFix.Parent = topBar
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -120, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "Titan [Insert = Toggle]"
+title.TextColor3 = Color3.fromRGB(230, 230, 230)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = topBar
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0, 24, 0, 24)
+toggleBtn.Position = UDim2.new(1, -27, 0, 2)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+toggleBtn.Text = "−"
+toggleBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 14
+toggleBtn.Parent = topBar
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 4)
+
+local loopBtn = Instance.new("TextButton")
+loopBtn.Size = UDim2.new(0, 24, 0, 24)
+loopBtn.Position = UDim2.new(1, -54, 0, 2)
+loopBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+loopBtn.Text = "LP"
+loopBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+loopBtn.Font = Enum.Font.GothamBold
+loopBtn.TextSize = 10
+loopBtn.Parent = topBar
+Instance.new("UICorner", loopBtn).CornerRadius = UDim.new(0, 4)
+
+local killAllBtn = Instance.new("TextButton")
+killAllBtn.Size = UDim2.new(0, 24, 0, 24)
+killAllBtn.Position = UDim2.new(1, -81, 0, 2)
+killAllBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+killAllBtn.Text = "KA"
+killAllBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+killAllBtn.Font = Enum.Font.GothamBold
+killAllBtn.TextSize = 10
+killAllBtn.Parent = topBar
+Instance.new("UICorner", killAllBtn).CornerRadius = UDim.new(0, 4)
+
+local stanceBtn = Instance.new("TextButton")
+stanceBtn.Size = UDim2.new(0, 24, 0, 24)
+stanceBtn.Position = UDim2.new(1, -108, 0, 2)
+stanceBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+stanceBtn.Text = "GS"
+stanceBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+stanceBtn.Font = Enum.Font.GothamBold
+stanceBtn.TextSize = 10
+stanceBtn.Parent = topBar
+Instance.new("UICorner", stanceBtn).CornerRadius = UDim.new(0, 4)
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -16, 0, 18)
+status.Position = UDim2.new(0, 8, 0, 34)
+status.BackgroundTransparency = 1
+status.Text = "idle"
+status.TextColor3 = Color3.fromRGB(120, 120, 120)
+status.Font = Enum.Font.Gotham
+status.TextSize = 11
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = main
+
+local targetBox = Instance.new("Frame")
+targetBox.Size = UDim2.new(1, -16, 0, 44)
+targetBox.Position = UDim2.new(0, 8, 0, 54)
+targetBox.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+targetBox.BorderSizePixel = 0
+targetBox.Parent = main
+Instance.new("UICorner", targetBox).CornerRadius = UDim.new(0, 4)
+
+local targetLabel = Instance.new("TextLabel")
+targetLabel.Size = UDim2.new(1, -12, 1, 0)
+targetLabel.Position = UDim2.new(0, 8, 0, 0)
+targetLabel.BackgroundTransparency = 1
+targetLabel.Text = "no target"
+targetLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+targetLabel.Font = Enum.Font.Gotham
+targetLabel.TextSize = 12
+targetLabel.TextXAlignment = Enum.TextXAlignment.Left
+targetLabel.TextWrapped = true
+targetLabel.Parent = targetBox
+
+local listFrame = Instance.new("ScrollingFrame")
+listFrame.Size = UDim2.new(1, -16, 1, -150)
+listFrame.Position = UDim2.new(0, 8, 0, 106)
+listFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+listFrame.BorderSizePixel = 0
+listFrame.ScrollBarThickness = 2
+listFrame.ScrollBarImageColor3 = Color3.fromRGB(80, 80, 80)
+listFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+listFrame.Parent = main
+Instance.new("UICorner", listFrame).CornerRadius = UDim.new(0, 4)
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 3)
+listLayout.Parent = listFrame
+
+local listPad = Instance.new("UIPadding")
+listPad.PaddingTop = UDim.new(0, 4)
+listPad.PaddingBottom = UDim.new(0, 4)
+listPad.PaddingLeft = UDim.new(0, 4)
+listPad.PaddingRight = UDim.new(0, 4)
+listPad.Parent = listFrame
+
+local stopBtn = Instance.new("TextButton")
+stopBtn.Size = UDim2.new(1, -16, 0, 36)
+stopBtn.Position = UDim2.new(0, 8, 1, -44)
+stopBtn.BackgroundColor3 = Color3.fromRGB(160, 40, 40)
+stopBtn.Text = "STOP ATTACK"
+stopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+stopBtn.Font = Enum.Font.GothamBold
+stopBtn.TextSize = 13
+stopBtn.Parent = main
+Instance.new("UICorner", stopBtn).CornerRadius = UDim.new(0, 4)
+
+stopBtn.MouseButton1Click:Connect(function()
+    selectedPlayer = nil
+    inFight = false
+    Settings.Enabled = false
+    killAllMode = false
+    gokuStance = false
+    killAllBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+    stanceBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+    status.Text = "stopped"
+    status.TextColor3 = Color3.fromRGB(255, 100, 100)
+    targetLabel.Text = "no target"
+    targetLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+end)
+
+killAllBtn.MouseButton1Click:Connect(function()
+    killAllMode = not killAllMode
+    if killAllMode then
+        killAllBtn.TextColor3 = Color3.fromRGB(255, 100, 100)
+        selectedPlayer = nil
+        status.Text = "kill all active"
+        status.TextColor3 = Color3.fromRGB(255, 100, 100)
+        targetLabel.Text = "all targets"
+        targetLabel.TextColor3 = Color3.fromRGB(255, 150, 150)
+    else
+        killAllBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+        status.Text = "idle"
+        status.TextColor3 = Color3.fromRGB(120, 120, 120)
+        targetLabel.Text = "no target"
+        targetLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+    end
+end)
+
+loopBtn.MouseButton1Click:Connect(function()
+    loopMode = not loopMode
+    loopBtn.TextColor3 = loopMode and Color3.fromRGB(100, 220, 100) or Color3.fromRGB(200, 200, 200)
+end)
+
+stanceBtn.MouseButton1Click:Connect(function()
+    gokuStance = not gokuStance
+    stanceBtn.TextColor3 = gokuStance and Color3.fromRGB(255, 200, 50) or Color3.fromRGB(200, 200, 200)
+    if gokuStance and selectedPlayer then
+        status.Text = "stance active"
+        status.TextColor3 = Color3.fromRGB(255, 200, 50)
+    elseif not gokuStance then
+        if selectedPlayer then
+            status.Text = "attacking"
+            status.TextColor3 = Color3.fromRGB(100, 220, 100)
+        else
+            status.Text = "idle"
+            status.TextColor3 = Color3.fromRGB(120, 120, 120)
+        end
+    end
+end)
+
+local function toggleMenu()
+    open = not open
+    if open then
+        main.Size = UDim2.new(0, 210, 0, 310)
+        listFrame.Visible = true
+        targetBox.Visible = true
+        status.Visible = true
+        stopBtn.Visible = true
+        toggleBtn.Text = "−"
+    else
+        main.Size = UDim2.new(0, 210, 0, 28)
+        listFrame.Visible = false
+        targetBox.Visible = false
+        status.Visible = false
+        stopBtn.Visible = false
+        toggleBtn.Text = "+"
+    end
+end
+
+toggleBtn.MouseButton1Click:Connect(toggleMenu)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.Insert then
+        toggleMenu()
+    end
+end)
+
+local dragging, dragStart, startPos = false, nil, nil
+topBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+    end
+end)
+topBar.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+local function updateTarget()
+    if selectedPlayer and selectedPlayer.Parent then
+        local display = selectedPlayer.DisplayName
+        local user = selectedPlayer.Name
+        if display == user then
+            targetLabel.Text = user
+        else
+            targetLabel.Text = display .. "\n@" .. user
+        end
+        targetLabel.TextColor3 = Color3.fromRGB(100, 220, 100)
+        status.Text = "attacking"
+        status.TextColor3 = Color3.fromRGB(100, 220, 100)
+    else
+        targetLabel.Text = "no target"
+        targetLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+        status.Text = "idle"
+        status.TextColor3 = Color3.fromRGB(120, 120, 120)
+    end
+end
+
+local function rebuildList()
+    for _, c in ipairs(listFrame:GetChildren()) do
+        if c:IsA("TextButton") then c:Destroy() end
+    end
+    local y = 0
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP then
+            local b = Instance.new("TextButton")
+            b.Size = UDim2.new(1, 0, 0, 34)
+            b.BackgroundColor3 = Color3.fromRGB(28, 28, 28)
+            b.Text = ""
+            b.AutoButtonColor = false
+            b.Parent = listFrame
+            Instance.new("UICorner", b).CornerRadius = UDim.new(0, 3)
+
+            local nameLbl = Instance.new("TextLabel")
+            nameLbl.Size = UDim2.new(1, -10, 1, 0)
+            nameLbl.Position = UDim2.new(0, 8, 0, 0)
+            nameLbl.BackgroundTransparency = 1
+            nameLbl.Font = Enum.Font.Gotham
+            nameLbl.TextSize = 12
+            nameLbl.TextColor3 = Color3.fromRGB(220, 220, 220)
+            nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+            local display = plr.DisplayName
+            local user = plr.Name
+            if display == user then
+                nameLbl.Text = user
+            else
+                nameLbl.Text = display .. "  @" .. user
+            end
+            nameLbl.Parent = b
+
+            b.MouseButton1Click:Connect(function()
+                selectedPlayer = plr
+                killAllMode = false
+                killAllBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+                Settings.Enabled = true
+                status.Text = "attacking"
+                status.TextColor3 = Color3.fromRGB(100, 220, 100)
+                updateTarget()
+                enterFight()
+            end)
+            y += 37
+        end
+    end
+    listFrame.CanvasSize = UDim2.new(0, 0, 0, y + 6)
+end
+
+rebuildList()
+Players.PlayerAdded:Connect(rebuildList)
+Players.PlayerRemoving:Connect(function(plr)
+    if selectedPlayer == plr then
+        selectedPlayer = nil
+        updateTarget()
+    end
+    rebuildList()
+end)
+
+RunService.Heartbeat:Connect(function()
+    if not Root then refresh() return end
+    
+    if gokuStance and selectedPlayer and selectedPlayer.Character then
+        local ownerChar = selectedPlayer.Character
+        local ownerRoot = ownerChar:FindFirstChild("HumanoidRootPart")
+        
+        if ownerRoot and Root and Humanoid then
+            local behindOffset = ownerRoot.CFrame * CFrame.new(0, 2, 4)
+            Root.CFrame = behindOffset
+            Humanoid.PlatformStand = true
+            
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if plr ~= LP and plr ~= selectedPlayer and plr.Character then
+                    local pRoot = plr.Character:FindFirstChild("HumanoidRootPart")
+                    if pRoot and (pRoot.Position - ownerRoot.Position).Magnitude < 8 then
+                        if isPunching(plr.Character) then
+                            firePunch(plr)
+                        end
+                    end
+                end
+            end
+            
+            status.Text = "stance active"
+            status.TextColor3 = Color3.fromRGB(255, 200, 50)
+        end
+    else
+        if Humanoid then
+            Humanoid.PlatformStand = false
+        end
+        
+        if killAllMode and Settings.Enabled then
+            if not inFight then enterFight() end
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if plr ~= LP then
+                    firePunch(plr)
+                end
+            end
+        elseif selectedPlayer and Settings.Enabled and not gokuStance then
+            if not inFight then enterFight() end
+            firePunch(selectedPlayer)
+        end
+    end
+end)
+
+print("[Titan] loaded")
